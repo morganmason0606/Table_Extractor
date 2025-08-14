@@ -1,0 +1,39 @@
+{
+    "table": [
+        {
+            "Estimated Loan Losses": "First Lien Mortgages, Domestic",
+            "Cumulative Hypothetical Results Over 9 Quarters": "2.9",
+            "Portfolio Loss Rates Over 9 Quarters": "1.3%"
+        },
+        {
+            "Estimated Loan Losses": "Junior Liens and HELOCs, Domestic",
+            "Cumulative Hypothetical Results Over 9 Quarters": "0.5",
+            "Portfolio Loss Rates Over 9 Quarters": "2.0%"
+        },
+        {
+            "Estimated Loan Losses": "Commercial and Industrial",
+            "Cumulative Hypothetical Results Over 9 Quarters": "15.7",
+            "Portfolio Loss Rates Over 9 Quarters": "5.1%"
+        },
+        {
+            "Estimated Loan Losses": "Commercial Real Estate",
+            "Cumulative Hypothetical Results Over 9 Quarters": "4.6",
+            "Portfolio Loss Rates Over 9 Quarters": "6.2%"
+        },
+        {
+            "Estimated Loan Losses": "Credit Cards",
+            "Cumulative Hypothetical Results Over 9 Quarters": "14.8",
+            "Portfolio Loss Rates Over 9 Quarters": "16.8%"
+        },
+        {
+            "Estimated Loan Losses": "Other Consumer",
+            "Cumulative Hypothetical Results Over 9 Quarters": "1.1",
+            "Portfolio Loss Rates Over 9 Quarters": "1.2%"
+        },
+        {
+            "Estimated Loan Losses": "Other Loans",
+            "Cumulative Hypothetical Results Over 9 Quarters": "6.0",
+            "Portfolio Loss Rates Over 9 Quarters": "2.5%"
+        }
+    ]
+}

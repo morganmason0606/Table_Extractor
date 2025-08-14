@@ -1,0 +1,55 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+
+# production
+/build
+
+# misc
+.DS_Store
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+#flask/python
+# Python bytecode
+*.pyc
+__pycache__/
+
+# Virtual environment
+.venv/
+env/
+venv/
+
+# Instance folder (for configuration, databases, etc.)
+instance/
+
+# Flask-specific files
+.flaskenv
+
+# Test-related files
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Distribution and build artifacts
+dist/
+build/
+*.egg-info/
+
+# Editor-specific files (examples)
+.vscode/
+.idea/
+*.swp
+*.env

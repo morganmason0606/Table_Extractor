@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PDF Table Extractor</title>
+    <style>
+        #pdf-viewer-container {
+            width: 80%;
+            height: 80vh;
+            overflow: auto;
+            border: 1px solid #ccc;
+            margin: 20px auto;
+        }
+        canvas {
+            border: 1px solid #eee;
+            display: block;
+            margin-bottom: 10px;
+        }
+        .selection-overlay {
+            position: absolute;
+            border: 2px dashed blue;
+            background-color: rgba(0, 0, 255, 0.1);
+            pointer-events: none; /* Allows clicks to pass through to the canvas */
+        }
+    </style>
+</head>
+<body>
+    <h1>PDF Table Extractor</h1>
+    <input type="file" id="pdf-upload" accept="application/pdf">
+    <button id="send-screenshot-btn" style="display: none;">Send Screenshot to Backend</button>
+    <div id="pdf-viewer-container"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+        const pdfUpload = document.getElementById('pdf-upload');
+        const pdfViewerContainer = document.getElementById('pdf-viewer-container');
+        const sendScreenshotBtn = document.getElementById('send-screenshot-btn');
+
+        let pdfDoc = null;
+        let currentPageNum = 1;
+        let isDrawing = false;
+        let startX, startY, endX, endY;
+        let currentCanvas = null; // The canvas element currently being drawn on
+        let selectionOverlay = null; // Visual rectangle for selection
+
+        pdfUpload.addEventListener('change', async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const fileReader = new FileReader();
+            fileReader.onload = async () => {
+                const typedarray = new Uint8Array(fileReader.result);
+                pdfDoc = await pdfjsLib.getDocument(typedarray).promise;
+                renderPage(currentPageNum);
+            };
+            fileReader.readAsArrayBuffer(file);
+        });
+
+        async function renderPage(pageNum) {
+            pdfViewerContainer.innerHTML = ''; // Clear previous pages
+            currentPageNum = pageNum;
+
+            const page = await pdfDoc.getPage(pageNum);
+            const viewport = page.getViewport({ scale: 1.5 }); // Adjust scale as needed
+
+            const canvas = document.createElement('canvas');
+            const context = canvas.getContext('2d');
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            pdfViewerContainer.appendChild(canvas);
+
+            const renderContext = {
+                canvasContext: context,
+                viewport: viewport,
+            };
+            await page.render(renderContext).promise;
+
+            currentCanvas = canvas; // Set the current canvas for drawing
+
+            // Add event listeners for selection
+            canvas.addEventListener('mousedown', handleMouseDown);
+            canvas.addEventListener('mousemove', handleMouseMove);
+            canvas.addEventListener('mouseup', handleMouseUp);
+            canvas.addEventListener('mouseleave', handleMouseUp); // End drawing if mouse leaves canvas
+        }
+
+        // Navigation (you'd want buttons for this)
+        // For simplicity, let's add a scroll listener to load next/previous pages
+        pdfViewerContainer.addEventListener('scroll', () => {
+            const { scrollTop, scrollHeight, clientHeight } = pdfViewerContainer;
+            if (scrollHeight - scrollTop === clientHeight) {
+                // Scrolled to bottom, load next page (if available)
+                if (currentPageNum < pdfDoc.numPages) {
+                    renderPage(currentPageNum + 1);
+                }
+            } else if (scrollTop === 0 && currentPageNum > 1) {
+                // Scrolled to top, load previous page (if available)
+                // This might be tricky with multiple canvases. Consider rendering one page at a time.
+                // For a multi-page continuous scroll, you'd render all pages initially or
+                // render them as they come into view.
+            }
+        });
+
+
+        // --- Screenshot/Selection Logic ---
+
+        function handleMouseDown(e) {
+            isDrawing = true;
+            const rect = currentCanvas.getBoundingClientRect();
+            startX = e.clientX - rect.left;
+            startY = e.clientY - rect.top;
+
+            // Create selection overlay if it doesn't exist
+            if (!selectionOverlay) {
+                selectionOverlay = document.createElement('div');
+                selectionOverlay.id = "sectionOverlay"
+                selectionOverlay.classList.add('selection-overlay');
+                currentCanvas.parentNode.insertBefore(selectionOverlay, currentCanvas.nextSibling);
+            }
+
+            selectionOverlay.style.left = `${startX + rect.left}px`;
+            selectionOverlay.style.top = `${startY + rect.top}px`;
+            selectionOverlay.style.width = '0px';
+            selectionOverlay.style.height = '0px';
+            selectionOverlay.style.display = 'block';
+        }
+
+        function handleMouseMove(e) {
+            if (!isDrawing) return;
+
+            const rect = currentCanvas.getBoundingClientRect();
+            endX = e.clientX - rect.left;
+            endY = e.clientY - rect.top;
+
+            const x = Math.min(startX, endX);
+            const y = Math.min(startY, endY);
+            const width = Math.abs(startX - endX);
+            const height = Math.abs(startY - endY);
+
+            selectionOverlay.style.left = `${x + rect.left}px`;
+            selectionOverlay.style.top = `${y + rect.top}px`;
+            selectionOverlay.style.width = `${width}px`;
+            selectionOverlay.style.height = `${height}px`;
+        }
+
+        function handleMouseUp() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            sendScreenshotBtn.style.display = 'block'; // Show button to send screenshot
+
+        }
+
+        sendScreenshotBtn.addEventListener('click', () => {
+            if (!currentCanvas || !(startX !== undefined && startY !== undefined && endX !== undefined && endY !== undefined)) {
+                alert("Please select an area on the PDF first.");
+                return;
+            }
+
+            const x = Math.min(startX, endX);
+            const y = Math.min(startY, endY);
+            const width = Math.abs(startX - endX);
+            const height = Math.abs(startY - endY);
+
+            // Create a temporary canvas to draw the selected area
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = width;
+            tempCanvas.height = height;
+            const tempCtx = tempCanvas.getContext('2d');
+
+            // Draw the selected portion of the original canvas onto the temporary canvas
+            tempCtx.drawImage(
+                currentCanvas, // Source canvas
+                x, y, width, height, // Source rectangle
+                0, 0, width, height // Destination rectangle
+            );
+
+            const imageDataUrl = tempCanvas.toDataURL('image/png'); // Get Base64 image data
+
+            // Hide the overlay for now, it will be recreated or reset on next draw
+            if (selectionOverlay) {
+                selectionOverlay.style.display = 'none';
+            }
+
+
+            // Now send this imageDataUrl to your backend
+            console.log("Sending screenshot to backend for page:", currentPageNum);
+            console.log("Image Data URL (first 100 chars):", imageDataUrl.substring(0, 100) + '...');
+
+            // Example of sending to backend (replace with your actual backend endpoint)
+            fetch('http://localhost:5000/api/image-extract-table', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    image: imageDataUrl,
+                    page_number: currentPageNum,
+                    selection_coords: { x, y, width, height } // Optional: send coordinates too
+                }),
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Success:', data);
+                // Handle the response from your backend (e.g., extracted table data)
+            })
+            .catch((error) => {
+                console.error('Error:', error);
+            });
+
+            // Reset selection state
+            startX = startY = endX = endY = undefined;
+            sendScreenshotBtn.style.display = 'none';
+        });
+    </script>
+</body>
+</html>

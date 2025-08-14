@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PDF Table Extractor</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+
+</head>
+<body>
+    <h1>PDF Table Extractor</h1>
+    <p>Upload a pdf. Drag to highlight selected table, send to backend and backend folder will have a spreadsheet with desired file</p>
+    <input type="file" id="pdf-upload" accept="application/pdf">
+    <button id="send-screenshot-btn" style="display:none;"> Send screenshot</button>
+    <div id="pdf-viewer-container"></div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <script>
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+    
+    </script>
+    
+</body>
+</html>

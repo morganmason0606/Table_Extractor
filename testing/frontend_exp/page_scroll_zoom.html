@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>PDF Table Extractor - Scroll & Zoom</title>
+    <style>
+        #controls {
+            text-align: center;
+            margin: 20px;
+        }
+        #pdf-viewer-container {
+            width: 80%;
+            height: 80vh;
+            overflow: auto;
+            border: 1px solid #ccc;
+            margin: 20px auto;
+            position: relative;
+        }
+        canvas {
+            border: 1px solid #eee;
+            display: block;
+            margin: 0 auto 10px auto;
+        }
+        .selection-overlay {
+            position: absolute;
+            border: 2px dashed blue;
+            background-color: rgba(0, 0, 255, 0.1);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <h1 style="text-align:center">PDF Table Extractor (Scroll & Zoom)</h1>
+
+    <div id="controls">
+    <div id="pdf-controls">
+        <input type="file" id="pdf-upload" accept="application/pdf">
+        <button id="prev-page">Previous</button>
+        <span id="page-info">Page 1</span>
+        <button id="next-page">Next</button>
+        <button id="zoom-in">Zoom In</button>
+        <button id="zoom-out">Zoom Out</button>
+        <button id="pan-toggle-btn">Pan: Off</button>
+    </div>
+    <div id="image-controls">
+        <button id="send-screenshot-btn" style="display: none;">Send Screenshot to Backend</button>
+    </div>
+</div>
+
+<div id="pdf-viewer-container"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+<script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+    const pdfUpload = document.getElementById('pdf-upload');
+    const pdfViewerContainer = document.getElementById('pdf-viewer-container');
+    const sendScreenshotBtn = document.getElementById('send-screenshot-btn');
+    const prevPageBtn = document.getElementById('prev-page');
+    const nextPageBtn = document.getElementById('next-page');
+    const zoomInBtn = document.getElementById('zoom-in');
+    const zoomOutBtn = document.getElementById('zoom-out');
+    const pageInfo = document.getElementById('page-info');
+    const panToggleBtn = document.getElementById('pan-toggle-btn');
+
+    let pdfDoc = null;
+    let currentPageNum = 1;
+    let zoomLevel = 1.5;
+    let isDrawing = false;
+    let startX, startY, endX, endY;
+    let currentCanvas = null;
+    let selectionOverlay = null;
+    let isPanning = false;
+    let panActive = false;
+    let panStartX, panStartY, scrollStartLeft, scrollStartTop;
+
+    pdfUpload.addEventListener('change', async (event) => {
+        const file = event.target.files[0];
+        if (!file) return;
+        const fileReader = new FileReader();
+        fileReader.onload = async () => {
+            const typedarray = new Uint8Array(fileReader.result);
+            pdfDoc = await pdfjsLib.getDocument(typedarray).promise;
+            currentPageNum = 1;
+            zoomLevel = 1.5;
+            renderPage(currentPageNum);
+        };
+        fileReader.readAsArrayBuffer(file);
+    });
+
+    async function renderPage(pageNum) {
+        pdfViewerContainer.innerHTML = '';
+        currentPageNum = pageNum;
+        pageInfo.textContent = `Page ${currentPageNum} / ${pdfDoc.numPages}`;
+        const page = await pdfDoc.getPage(pageNum);
+        const viewport = page.getViewport({ scale: zoomLevel });
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+        pdfViewerContainer.appendChild(canvas);
+        const renderContext = {
+            canvasContext: context,
+            viewport: viewport,
+        };
+        await page.render(renderContext).promise;
+        currentCanvas = canvas;
+        canvas.addEventListener('mousedown', handleMouseDown);
+        canvas.addEventListener('mousemove', handleMouseMove);
+        canvas.addEventListener('mouseup', handleMouseUp);
+        canvas.addEventListener('mouseleave', handleMouseUp);
+    }
+
+    prevPageBtn.addEventListener('click', () => {
+        if (pdfDoc && currentPageNum > 1) {
+            renderPage(currentPageNum - 1);
+        }
+    });
+    nextPageBtn.addEventListener('click', () => {
+        if (pdfDoc && currentPageNum < pdfDoc.numPages) {
+            renderPage(currentPageNum + 1);
+        }
+    });
+    zoomInBtn.addEventListener('click', () => {
+        if (pdfDoc) {
+            zoomLevel = Math.min(zoomLevel + 0.25, 4);
+            renderPage(currentPageNum);
+        }
+    });
+    zoomOutBtn.addEventListener('click', () => {
+        if (pdfDoc) {
+            zoomLevel = Math.max(zoomLevel - 0.25, 0.5);
+            renderPage(currentPageNum);
+        }
+    });
+    panToggleBtn.addEventListener('click', () => {
+        panActive = !panActive;
+        panToggleBtn.textContent = `Pan: ${panActive ? 'On' : 'Off'}`;
+        if (panActive) {
+            pdfViewerContainer.style.cursor = 'grab';
+        } else {
+            pdfViewerContainer.style.cursor = 'default';
+        }
+    });
+
+    // --- Screenshot/Selection Logic ---
+    function updateSelectionOverlay() {
+        if (!selectionOverlay || startX === undefined || startY === undefined || endX === undefined || endY === undefined) return;
+        const rect = currentCanvas.getBoundingClientRect();
+        // Map canvas coordinates to screen coordinates
+        const x1 = startX * (rect.width / currentCanvas.width) + rect.left;
+        const y1 = startY * (rect.height / currentCanvas.height) + rect.top;
+        const x2 = endX * (rect.width / currentCanvas.width) + rect.left;
+        const y2 = endY * (rect.height / currentCanvas.height) + rect.top;
+        const x = Math.min(x1, x2);
+        const y = Math.min(y1, y2);
+        const width = Math.abs(x1 - x2);
+        const height = Math.abs(y1 - y2);
+        selectionOverlay.style.left = `${x}px`;
+        selectionOverlay.style.top = `${y}px`;
+        selectionOverlay.style.width = `${width}px`;
+        selectionOverlay.style.height = `${height}px`;
+        selectionOverlay.style.display = 'block';
+    }
+    function handleMouseDown(e) {
+        if (panActive) return;
+        isDrawing = true;
+        const rect = currentCanvas.getBoundingClientRect();
+        startX = (e.clientX - rect.left) * (currentCanvas.width / rect.width);
+        startY = (e.clientY - rect.top) * (currentCanvas.height / rect.height);
+        endX = startX;
+        endY = startY;
+        if (!selectionOverlay) {
+            selectionOverlay = document.createElement('div');
+            selectionOverlay.classList.add('selection-overlay');
+            currentCanvas.parentNode.insertBefore(selectionOverlay, currentCanvas.nextSibling);
+        }
+        updateSelectionOverlay();
+    }
+    function handleMouseMove(e) {
+        if (!isDrawing || panActive) return;
+        const rect = currentCanvas.getBoundingClientRect();
+        endX = (e.clientX - rect.left) * (currentCanvas.width / rect.width);
+        endY = (e.clientY - rect.top) * (currentCanvas.height / rect.height);
+        updateSelectionOverlay();
+    }
+    function handleMouseUp() {
+        if (!isDrawing || panActive) return;
+        isDrawing = false;
+        updateSelectionOverlay();
+        sendScreenshotBtn.style.display = 'inline-block';
+    }
+    sendScreenshotBtn.addEventListener('click', () => {
+        if (!currentCanvas || !(startX !== undefined && startY !== undefined && endX !== undefined && endY !== undefined)) {
+            alert("Please select an area on the PDF first.");
+            return;
+        }
+        // Use canvas coordinates for cropping
+        const x = Math.min(startX, endX);
+        const y = Math.min(startY, endY);
+        const width = Math.abs(startX - endX);
+        const height = Math.abs(startY - endY);
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = width;
+        tempCanvas.height = height;
+        const tempCtx = tempCanvas.getContext('2d');
+        tempCtx.drawImage(
+            currentCanvas,
+            x, y, width, height,
+            0, 0, width, height
+        );
+        const imageDataUrl = tempCanvas.toDataURL('image/png');
+        if (selectionOverlay) {
+            selectionOverlay.style.display = 'none';
+        }
+        fetch('http://localhost:5000/api/image-extract-table', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                image: imageDataUrl,
+                page_number: currentPageNum,
+                selection_coords: { x, y, width, height }
+            }),
+        })
+        .then(response => response.json())
+        .then(data => {
+            console.log('Success:', data);
+        })
+        .catch((error) => {
+            console.error('Error:', error);
+        });
+        startX = startY = endX = endY = undefined;
+        sendScreenshotBtn.style.display = 'none';
+    });
+
+    pdfViewerContainer.addEventListener('mousedown', function(e) {
+        if (!panActive) return;
+        isPanning = true;
+        pdfViewerContainer.style.cursor = 'grabbing';
+        panStartX = e.clientX;
+        panStartY = e.clientY;
+        scrollStartLeft = pdfViewerContainer.scrollLeft;
+        scrollStartTop = pdfViewerContainer.scrollTop;
+        e.preventDefault();
+    });
+    window.addEventListener('mousemove', function(e) {
+        if (!isPanning) return;
+        const dx = e.clientX - panStartX;
+        const dy = e.clientY - panStartY;
+        pdfViewerContainer.scrollLeft = scrollStartLeft - dx;
+        pdfViewerContainer.scrollTop = scrollStartTop - dy;
+    });
+    window.addEventListener('mouseup', function() {
+        if (isPanning) {
+            isPanning = false;
+            pdfViewerContainer.style.cursor = panActive ? 'grab' : 'default';
+        }
+    });
+</script>
+
+
+</body>
+</html>

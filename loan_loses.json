@@ -1,0 +1,39 @@
+{
+    "table": [
+        {
+            "Loan losses": "First-lien mortgages, domestic",
+            "Billions of dollars": "1.0",
+            "Portfolio loss rates (percent) (1)": "0.9%"
+        },
+        {
+            "Loan losses": "Junior liens and HELOCs, (2) domestic",
+            "Billions of dollars": "0.3",
+            "Portfolio loss rates (percent) (1)": "2.5%"
+        },
+        {
+            "Loan losses": "Commercial and industrial (3)",
+            "Billions of dollars": "4.6",
+            "Portfolio loss rates (percent) (1)": "4.6%"
+        },
+        {
+            "Loan losses": "Commercial real estate, domestic",
+            "Billions of dollars": "3.4",
+            "Portfolio loss rates (percent) (1)": "7.1%"
+        },
+        {
+            "Loan losses": "Credit cards",
+            "Billions of dollars": "4.7",
+            "Portfolio loss rates (percent) (1)": "17.3%"
+        },
+        {
+            "Loan losses": "Other consumer (4)",
+            "Billions of dollars": "0.9",
+            "Portfolio loss rates (percent) (1)": "3.6%"
+        },
+        {
+            "Loan losses": "Other loans (5)",
+            "Billions of dollars": "0.8",
+            "Portfolio loss rates (percent) (1)": "2.8%"
+        }
+    ]
+}
